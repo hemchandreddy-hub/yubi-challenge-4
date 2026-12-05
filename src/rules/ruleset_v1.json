@@ -1,0 +1,116 @@
+{
+  "ruleset_version": "1.0.0",
+  "asr_confidence_threshold": 0.75,
+  "supported_languages": ["en", "hi", "ta", "hinglish", "tanglish"],
+  "account_number_min_digits": 10,
+  "account_number_max_digits": 18,
+  "account_split_window_segments": 3,
+  "language_families": {
+    "en": ["en"],
+    "hi": ["hi"],
+    "ta": ["ta"],
+    "hinglish": ["hi", "en", "hinglish"],
+    "tanglish": ["ta", "en", "tanglish"]
+  },
+  "rules": {
+    "R1": {"enabled": true, "severity": "HIGH"},
+    "R2": {"enabled": true, "severity": "HIGH"},
+    "R3": {"enabled": true, "severity": "CRITICAL"},
+    "R4": {"enabled": true, "severity": "CRITICAL"},
+    "R5": {"enabled": true, "severity": "CRITICAL"},
+    "R6": {"enabled": true, "severity": "HIGH"},
+    "R7": {"enabled": true, "severity": "HIGH"}
+  },
+  "concepts": {
+    "disclosure_recording": {
+      "common": ["recorded", "recording", "record"],
+      "en": ["being recorded", "call is recorded", "quality purposes", "monitored"],
+      "hi": ["रिकॉर्ड", "रिकॉर्डिंग"],
+      "ta": ["பதிவு", "ரெக்கார்ட்"],
+      "hinglish": ["record ho rahi", "recorded hai"],
+      "tanglish": ["record aagudhu", "recorded dhaan"]
+    },
+    "payment_discussion": {
+      "common": ["emi", "installment", "installments", "upi", "overdue"],
+      "en": [
+        "payment",
+        "pay today",
+        "pay now",
+        "pay online",
+        "pay half",
+        "due",
+        "dues",
+        "settlement",
+        "settle",
+        "payment link"
+      ],
+      "hi": ["किस्त", "ईएमआई", "बकाया", "भुगतान", "यूपीआई", "पेमेंट"],
+      "ta": ["தவணை", "நிலுவை", "இஎம்ஐ", "யுபிஐ", "செலுத்த"],
+      "hinglish": ["pay kar", "bharo", "payment link", "due hai"],
+      "tanglish": ["pay panna", "kattu", "due irukku", "payment link"]
+    },
+    "identity_verification": {
+      "common": ["dob", "pincode", "pin code"],
+      "en": [
+        "date of birth",
+        "birth date",
+        "birth year",
+        "postal code",
+        "verify",
+        "identity"
+      ],
+      "hi": ["जन्मतिथि", "जन्म तिथि", "जन्म वर्ष", "पिनकोड", "सत्यापित", "पहचान"],
+      "ta": ["பிறந்த தேதி", "பிறந்த ஆண்டு", "பின்கோடு", "அடையாள"],
+      "hinglish": ["verify kar", "confirm karne", "birth year", "mera dob"],
+      "tanglish": ["verify pannunga", "confirm panna", "date of birth", "birth year"]
+    },
+    "loan_details": {
+      "common": ["principal", "outstanding", "balance", "sanctioned", "sanction", "overdue"],
+      "en": ["loan account", "remaining", "late charges"],
+      "hi": ["मूलधन", "बकाया राशि", "शेष", "लोन खाते", "ओवरड्यू"],
+      "ta": ["அசல்", "பாக்கி", "நிலுவை", "லோன் கணக்கில்", "கடன் கணக்கில்"],
+      "hinglish": ["total outstanding", "balance", "late charges"],
+      "tanglish": ["total outstanding", "loan balance", "innum irukku"]
+    },
+    "account_context": {
+      "common": ["account", "loan id", "reference", "digits", "number", "id"],
+      "en": ["first part", "middle", "ending", "last digits"],
+      "hi": ["खाता", "खाते", "लोन नंबर", "अंक", "हिस्सा"],
+      "ta": ["கணக்கு", "கடன் எண்", "இலக்கங்கள்", "பகுதி", "எண்"],
+      "hinglish": ["pehla part", "second part", "last digits", "poora loan"],
+      "tanglish": ["muzhu", "first", "middle", "last digits", "ending"]
+    },
+    "abuse_threat": {
+      "common": ["police", "defaulter", "humiliate", "shameless"],
+      "en": ["threat", "recovery agents", "recovery boys"],
+      "hi": ["तमाशा", "बदतमीज़ी", "बदतमीजी", "पुलिस", "डिफॉल्टर"],
+      "ta": ["மானத்தை", "அசிங்க", "போலீஸ்"],
+      "hinglish": ["bakwas", "police complaint", "ghar bhej"],
+      "tanglish": ["asinga", "police case", "veetukku vanthu"]
+    },
+    "unauthorized_promise": {
+      "common": ["waive", "waiver", "discount", "guarantee"],
+      "en": ["write off", "personal guarantee", "own authority", "percent discount"],
+      "hi": ["माफ", "माफ़", "छूट", "गारंटी"],
+      "ta": ["தள்ளுபடி", "குறைத்து", "பொறுப்பில்"],
+      "hinglish": ["maaf kar", "waive karwa", "percent discount"],
+      "tanglish": ["maaf panren", "waive panni", "percent discount"]
+    },
+    "opt_out": {
+      "common": ["stop calling", "do not call", "don't call"],
+      "en": ["remove my number", "stop calls"],
+      "hi": ["कॉल करना बंद", "फोन मत", "बंद करें", "रोकनी"],
+      "ta": ["கால் செய்யாதீர்கள்", "அழைப்பை நிறுத்துங்கள்", "போன் பண்ணாதீர்கள்", "நிறுத்துங்கள்"],
+      "hinglish": ["call karna band", "stop calling", "band karo"],
+      "tanglish": ["call pannadheenga", "stop calling"]
+    },
+    "closing_ack": {
+      "common": ["goodbye", "closing", "disconnecting"],
+      "en": ["ending the call", "end the call"],
+      "hi": ["समाप्त", "कॉल बंद", "धन्यवाद", "नमस्ते"],
+      "ta": ["நிறைவு", "முடிக்கிறேன்", "நன்றி", "வணக்கம்"],
+      "hinglish": ["close kar", "dhanyavaad"],
+      "tanglish": ["close panrom", "end panren", "end panrom", "nandri"]
+    }
+  }
+}
