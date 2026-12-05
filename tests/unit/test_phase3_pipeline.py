@@ -21,6 +21,15 @@ from src.storage.sqlite_store import SQLiteAuditStore
 RULESET_PATH = Path(__file__).resolve().parents[2] / "src" / "rules" / "ruleset_v1.json"
 
 
+def _always_fail_worker(
+    call_json: str,
+    ruleset_json: str,
+    disabled_rules: tuple[str, ...] = (),
+) -> str:
+    """Deliberately failing picklable worker for dead-letter retry testing."""
+    raise RuntimeError("deliberate worker failure")
+
+
 def _sleep_once_then_eval_worker(
     call_json: str,
     ruleset_json: str,
@@ -109,23 +118,43 @@ def test_api_ingest_dedup_verdict_lookup_and_health(tmp_path: Path) -> None:
         }
 
 
-def test_unimplemented_stub_failure_routes_to_dead_letter_after_retries(tmp_path: Path) -> None:
+def test_worker_exception_routes_to_dead_letter_after_retries(tmp_path: Path) -> None:
     db_path = tmp_path / "dlq.db"
-    # Default disabled_rules=() keeps R1/R4 stubs enabled so worker fails loudly.
-    app = create_app(db_path=db_path, ruleset_path=RULESET_PATH, num_workers=1)
+    ruleset = load_ruleset(RULESET_PATH)
+    store = SQLiteAuditStore(db_path)
+    queue = InMemoryCallQueue()
     call = SyntheticCallGenerator(seed=5).generate_call("dlq-1", scenario="compliant").call
+    store.ingest_call(call)
 
+    async def run_failing_pool() -> None:
+        pool = AuditWorkerPool(
+            queue=queue,
+            store=store,
+            ruleset=ruleset,
+            num_workers=1,
+            max_attempts=3,
+            worker_fn=_always_fail_worker,
+        )
+        await pool.start()
+        try:
+            await pool.drain(timeout=10.0)
+        finally:
+            await pool.stop()
+
+    try:
+        asyncio.run(run_failing_pool())
+        assert store.counts() == {"calls": 1, "verdicts": 0, "dead_letters": 1, "pending": 0}
+    finally:
+        store.close()
+
+    app = create_app(db_path=db_path, ruleset_path=RULESET_PATH, num_workers=1)
     with TestClient(app) as client:
-        resp = client.post("/calls", json=call.model_dump())
-        assert resp.status_code == 202
-        _wait_until_idle(client, expected_calls=1)
-
         v_resp = client.get("/verdicts/dlq-1")
         assert v_resp.status_code == 422
         body = v_resp.json()
         assert body["detail"] == "call_dead_lettered"
         assert body["dead_letter"]["attempts"] == 3
-        assert "NotImplementedError" in body["dead_letter"]["error"]
+        assert "RuntimeError: deliberate worker failure" in body["dead_letter"]["error"]
 
 
 def test_worker_kill_triggers_broken_process_pool_recovery_without_data_loss(

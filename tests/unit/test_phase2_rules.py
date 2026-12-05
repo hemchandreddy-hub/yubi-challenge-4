@@ -37,25 +37,42 @@ def _implemented_engine() -> RuleEngine:
     return RuleEngine(ruleset=ruleset, rules=implemented_rules)
 
 
-def test_r1_and_r4_remain_stubs_raising_not_implemented() -> None:
+def test_r1_and_r4_detect_violations_and_compliant_flows() -> None:
     ruleset = load_ruleset(RULESET_PATH)
     translator = OfflineKeywordTranslator()
-    call = SyntheticCallGenerator(seed=1).generate_call("stub-1", scenario="compliant").call
+    gen = SyntheticCallGenerator(seed=1)
 
-    with pytest.raises(NotImplementedError):
-        R1DisclosureOrderRule().evaluate(call, translator, ruleset)
+    compliant_call = gen.generate_call("r1-ok", scenario="compliant", lang="en").call
+    r1_bad = gen.generate_call("r1-bad", scenario="R1", lang="en").call
+    assert R1DisclosureOrderRule().evaluate(compliant_call, translator, ruleset).violations == ()
+    r1_eval = R1DisclosureOrderRule().evaluate(r1_bad, translator, ruleset)
+    assert [v.rule_id for v in r1_eval.violations] == ["R1"]
 
-    with pytest.raises(NotImplementedError):
-        R4ThirdPartyLeakRule().evaluate(call, translator, ruleset)
+    reverified_call = gen.generate_call(
+        "r4-ok", scenario="compliant_speaker_change", lang="en"
+    ).call
+    r4_bad = gen.generate_call("r4-bad", scenario="R4", lang="en").call
+    assert R4ThirdPartyLeakRule().evaluate(reverified_call, translator, ruleset).violations == ()
+    r4_eval = R4ThirdPartyLeakRule().evaluate(r4_bad, translator, ruleset)
+    assert [v.rule_id for v in r4_eval.violations] == ["R4"]
 
 
-def test_default_rule_engine_fails_loudly_while_stubs_unimplemented() -> None:
+def test_default_rule_engine_evaluates_all_seven_rules() -> None:
     ruleset = load_ruleset(RULESET_PATH)
-    call = SyntheticCallGenerator(seed=1).generate_call("stub-2", scenario="compliant").call
-    # Default RuleEngine enables R1..R7 and must fail loudly, not skip stubs.
     engine = RuleEngine(ruleset=ruleset)
-    with pytest.raises(NotImplementedError):
-        engine.evaluate(call)
+    gen = SyntheticCallGenerator(seed=7)
+
+    for scenario, exp_verdict, exp_rules in (
+        ("compliant", VerdictStatus.COMPLIANT, ()),
+        ("compliant_speaker_change", VerdictStatus.COMPLIANT, ()),
+        ("R1", VerdictStatus.VIOLATION, ("R1",)),
+        ("R4", VerdictStatus.VIOLATION, ("R4",)),
+        ("low_confidence", VerdictStatus.NEEDS_REVIEW, ()),
+    ):
+        call = gen.generate_call(f"eng-{scenario}", scenario=scenario, lang="en").call
+        verdict = engine.evaluate(call)
+        assert verdict.verdict == exp_verdict
+        assert tuple(v.rule_id for v in verdict.violations) == exp_rules
 
 
 def test_ascii_boundary_matching_avoids_substring_false_positives() -> None:

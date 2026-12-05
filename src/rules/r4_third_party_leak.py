@@ -1,28 +1,16 @@
-"""Rule R4: No loan details after speaker change until identity is re-verified (stub)."""
+"""Rule R4: No loan details after speaker change until identity is re-verified."""
 
 from __future__ import annotations
 
-from src.models.call import CallTranscript
+from src.models.call import CallTranscript, Speaker
 from src.models.ruleset import RulesetConfig
-from src.rules.base import BaseRule, RuleEvaluation
+from src.models.verdict import Violation
+from src.rules.base import BaseRule, RuleEvaluation, is_uncertain, matches_concept
 from src.rules.translator import Translator
 
 
 class R4ThirdPartyLeakRule(BaseRule):
-    """R4: No loan details after speaker change until identity is re-verified.
-
-    Contract to implement:
-    - After any segment by ``Speaker.THIRD_PARTY`` or ``Speaker.UNKNOWN``, enter
-      an unverified state (and record whether the agent issued an
-      ``identity_verification`` prompt).
-    - Clear the unverified state only after the agent asks for identity
-      verification and the ``Speaker.BORROWER`` confirms identity.
-      If the borrower confirmation has low/missing ASR confidence, track it as
-      uncertain rather than treating identity as cleanly verified.
-    - If an agent segment matching ``loan_details`` appears while unverified,
-      emit a ``Violation`` anchored on ``(loan_details_idx,)`` (or record
-      uncertain if the loan-details segment itself has low/missing confidence).
-    """
+    """R4: Forbids sharing loan details after a third-party/unknown turn until re-verified."""
 
     rule_id = "R4"
 
@@ -32,4 +20,59 @@ class R4ThirdPartyLeakRule(BaseRule):
         translator: Translator,
         ruleset: RulesetConfig,
     ) -> RuleEvaluation:
-        raise NotImplementedError("R4 is reserved for the author to implement.")
+        violations: list[Violation] = []
+        uncertain: list[int] = []
+        threshold = ruleset.asr_confidence_threshold
+        severity = ruleset.get_severity(self.rule_id)
+
+        needs_reverification = False
+        prompted_after_handoff = False
+        uncertain_verify_idx: int | None = None
+
+        for idx, seg in enumerate(call.segments):
+            if seg.speaker in (Speaker.THIRD_PARTY, Speaker.UNKNOWN):
+                # Third-party/unknown speaker's own utterance is never treated as the leak.
+                needs_reverification = True
+                prompted_after_handoff = False
+                uncertain_verify_idx = None
+                continue
+
+            if seg.speaker == Speaker.BORROWER:
+                if needs_reverification and prompted_after_handoff:
+                    if is_uncertain(seg, threshold):
+                        uncertain_verify_idx = idx
+                    else:
+                        needs_reverification = False
+                        prompted_after_handoff = False
+                        uncertain_verify_idx = None
+                continue
+
+            if seg.speaker != Speaker.AGENT or not needs_reverification:
+                continue
+
+            if matches_concept(seg, "loan_details", ruleset, translator):
+                if is_uncertain(seg, threshold):
+                    uncertain.append(idx)
+                elif uncertain_verify_idx is not None:
+                    # Confirmation existed after prompt, but its confidence was low/missing.
+                    uncertain.append(uncertain_verify_idx)
+                else:
+                    violations.append(
+                        Violation(
+                            rule_id=self.rule_id,
+                            severity=severity,
+                            evidence_indices=(idx,),
+                            reason="Agent disclosed loan details after speaker change without re-verification",
+                        )
+                    )
+
+            if matches_concept(seg, "identity_verification", ruleset, translator):
+                if is_uncertain(seg, threshold):
+                    uncertain_verify_idx = idx
+                else:
+                    prompted_after_handoff = True
+
+        return RuleEvaluation(
+            violations=tuple(violations),
+            uncertain_indices=tuple(uncertain),
+        )

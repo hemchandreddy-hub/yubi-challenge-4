@@ -2,7 +2,7 @@
 
 Audits loan-collection call transcripts (`en`, `hi`, `ta`, `hinglish`, `tanglish`) against configurable policy rules (`R1`–`R7`) with exact segment evidence, ASR confidence gating (`NEEDS_REVIEW`), idempotent single-writer SQLite persistence, and crash-safe multiprocessing workers.
 
-> **Verification status notice:** Docker Desktop was not running during development, so the `Dockerfile` build (`python:3.11.18-slim`) and container run are **unverified** until you run `make run` with Docker Desktop active. Do not assume Docker works until `docker build` passes locally. Current repository state leaves `R1`, `R4`, and `I1`–`I3` as author-implemented stubs (`NotImplementedError`), so full end-to-end runs (`make run`, `tests/invariants/`, `tests/adversarial/`, `tests/perf/benchmark.py`) fail on those stubs until you implement them.
+> **Verification status notice:** Docker Desktop was not running during development, so the `Dockerfile` build (`python:3.11.18-slim`) and container run are **unverified** until you run `make run` with Docker Desktop active. Do not assume Docker works until `docker build` passes locally. Rules `R1`, `R4`, and invariant tests `I1`–`I3` were written by Antigravity at the candidate's explicit request (`AI_LOG.md` Entry 8).
 
 ---
 
@@ -46,10 +46,10 @@ SQLiteAuditStore (WAL mode: calls, verdicts, dead_letters)
 ## Rule Definitions (`R1`–`R7`, Configured via `src/rules/ruleset_v1.json`)
 
 - **R1 & R2 (independent):** At every agent `payment_discussion` segment:
-  - **R1** *(author-implemented)* requires an earlier agent disclosure segment.
+  - **R1** requires an earlier confident agent disclosure segment.
   - **R2** requires the most recent earlier disclosure to be language-compatible with the borrower's most recent segment (`hinglish` = `{hi, en}`, `tanglish` = `{ta, en}`, normalized tags like `en-IN` $\to$ `en`); if no borrower segment exists yet (or critical confidence is low/missing), route to `NEEDS_REVIEW`.
 - **R3:** No full 10–18 digit account/ID number spoken in one segment or split across nearby same-speaker segments with account context (word-bounded currency/pincode/date filters prevent false joins).
-- **R4** *(author-implemented)*: No loan details after `third_party`/`unknown` speaker change until agent requests identity verification and `borrower` confirms.
+- **R4:** No loan details after `third_party`/`unknown` speaker change until agent requests identity verification and `borrower` confirms.
 - **R5:** No threats or abusive language across supported languages.
 - **R6:** No unauthorized promises (waivers, rebates, discounts).
 - **R7:** Call must not continue beyond at most one pure closing acknowledgment after borrower asks to stop.

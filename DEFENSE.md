@@ -49,7 +49,10 @@ A one-page reference for defending every implemented module (what it does, why i
   - *Why:* ASCII boundaries stop `"emi"` matching `"reminder"` or `"due"` matching `"reduce"`, while UTF-8 substrings preserve Tamil/Hindi inflections.
   - *Weakness:* Substring matching on short Indic stems can over-match rare unrelated words if careless cues are added to config.
 
-- **`r1_disclosure_order.py` & `r4_third_party_leak.py`:** *(Author-written stubs; currently `NotImplementedError`.)*
+- **`r1_disclosure_order.py` (`R1`) & `r4_third_party_leak.py` (`R4`):** *(Written by Antigravity at candidate's request; see `AI_LOG.md` Entry 8.)*
+  - *What:* Single-pass stateful checks tracking confident earlier disclosure before `payment_discussion` (`R1`), and `THIRD_PARTY`/`UNKNOWN` speaker changes cleared only by agent `identity_verification` prompt + confident `BORROWER` turn before `loan_details` (`R4`).
+  - *Why:* Mirrors `R2`'s single-pass structure and propagates low-confidence critical turns to `uncertain_indices` instead of emitting false violations.
+  - *Weakness:* `R4` treats any confident `BORROWER` turn after an `identity_verification` prompt as confirmation without verifying DOB/OTP accuracy.
 
 - **`r2_disclosure_language.py` (`R2`):**
   - *What:* At every agent `payment_discussion` turn, verifies the latest earlier disclosure matches the borrower's latest turn language (`NEEDS_REVIEW` if no borrower turn yet or critical turn is low/missing confidence).
@@ -74,7 +77,7 @@ A one-page reference for defending every implemented module (what it does, why i
 ---
 
 ## 4. Phase 3 Pipeline (`src/jobqueue/`, `src/storage/`, `src/api/`, `src/cli.py`)
-- `CallQueue` ABC (`InMemoryCallQueue` default over `asyncio.Queue`) $\to$ `AuditWorkerPool` (`ProcessPoolExecutor` with `spawn` context + `evaluate_call_worker`) $\to$ single-writer `SQLiteAuditStore` (WAL mode: `calls`, `verdicts`, `dead_letters`, `INSERT OR IGNORE` idempotency, `BrokenProcessPool` pool replacement + re-enqueue) $\to$ FastAPI (`POST /calls`, `GET /verdicts/{call_id}`, `GET /health`) and `src/cli.py`. *(Note: `R1`, `R4`, and `I1`–`I3` remain author stubs.)*
+- `CallQueue` ABC (`InMemoryCallQueue` default over `asyncio.Queue`) $\to$ `AuditWorkerPool` (`ProcessPoolExecutor` with `spawn` context + `evaluate_call_worker`) $\to$ single-writer `SQLiteAuditStore` (WAL mode: `calls`, `verdicts`, `dead_letters`, `INSERT OR IGNORE` idempotency, `BrokenProcessPool` pool replacement + re-enqueue) $\to$ FastAPI (`POST /calls`, `GET /verdicts/{call_id}`, `GET /health`) and `src/cli.py`.
 
 ---
 
