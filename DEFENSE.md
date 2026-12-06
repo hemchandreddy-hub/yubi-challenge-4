@@ -78,6 +78,7 @@ A one-page reference for defending every implemented module (what it does, why i
 
 ## 4. Phase 3 Pipeline (`src/jobqueue/`, `src/storage/`, `src/api/`, `src/cli.py`)
 - `CallQueue` ABC (`InMemoryCallQueue` default over `asyncio.Queue`) $\to$ `AuditWorkerPool` (`ProcessPoolExecutor` with `spawn` context + `evaluate_call_worker`) $\to$ single-writer `SQLiteAuditStore` (WAL mode: `calls`, `verdicts`, `dead_letters`, `INSERT OR IGNORE` idempotency, `BrokenProcessPool` pool replacement + re-enqueue) $\to$ FastAPI (`POST /calls`, `GET /verdicts/{call_id}`, `GET /health`) and `src/cli.py`.
+- Verified Docker `make run` baseline (Python 3.11.18, Linux `x86_64` container, 12 CPUs, 7.6 GiB RAM, 2 workers, synthetic data `seed=42`): cold `docker build` (`python:3.11.18-slim`) took `34.5s`; cached `make run` took `22.9s` total (cold total is roughly one minute, well under 3 minutes). Results: `50 passed in 10.41s`; CLI (300 calls) `476.4 calls/s` (`0.63s`), rule-engine `p50=0.445`, `p95=0.802`, `p99=1.400` ms; benchmark (3000 calls + 100 API) batch `1059.2 calls/s` (`2.83s`), rule-engine `p50=0.442`, `p95=0.792`, `p99=1.028` ms, API end-to-end `p50=10.609`, `p95=11.630`, `p99=12.145` ms. Throughput varies between runs and environments (batch `940.0-1059.2 calls/s` across four runs; the WSL run on a Windows-mounted drive was slower, `110.5 calls/s` on the CLI), while precision, recall, and accuracy are deterministic and identical in WSL and Docker.
 
 ---
 
