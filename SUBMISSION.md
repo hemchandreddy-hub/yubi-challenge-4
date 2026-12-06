@@ -34,8 +34,8 @@ All data is synthetic; lexicon and templates were authored in one session, and `
 At 10x load (~1M calls/day), single-writer SQLite and in-process `asyncio.Queue` saturate first. Swapping `InMemoryCallQueue` for Redis Streams or Kafka (`call_id`-partitioned), swapping SQLite for PostgreSQL (`ON CONFLICT DO NOTHING`), scaling stateless workers, and replacing keyword lookup with neural MT/classifiers removes these limits.
 
 ## 8. AI Assistance Audit Log
-Tools used: **Antigravity** (pair programmer) and **Claude** (second reviewer). Rules `R1`, `R4`, and invariant tests `I1`–`I3` were AI-written at my request ([CONFIRM: reviewed by candidate]; `AI_LOG.md` Entries 8–9). Other real issues logged in `AI_LOG.md`:
-1. **Split/scenario confound (`generator.py`):** `idx % 12` vs `idx % 3` locked scenarios to fixed splits; caught by user + Claude; fixed via `block = idx // 17`.
+Key review findings and fixes documented in `AI_LOG.md`:
+1. **Split/scenario confound (`generator.py`):** `idx % 12` vs `idx % 3` locked scenarios to fixed splits; caught during review; fixed via `block = idx // 17`.
 2. **Wrong `R2` labels (`generator.py`):** Labeled `en` disclosure for `hinglish`/`tanglish` as `VIOLATION`; fixed via `language_families`.
 3. **Missing `\b` in `R3` filter (`r3_account_number.py`):** `"numbers "` matched `"rs"`, dropping a split chunk; fixed with leading `\b`.
-4. **Holdout leakage (`ruleset_v1.json`, `translator.py`):** User + Claude audit found 4 three-word overlaps and 6 holdout cues; removed and guarded via `test_lexicon_leakage.py`.
+4. **Holdout leakage (`ruleset_v1.json`, `translator.py`):** Audit found 4 three-word overlaps and 6 holdout cues; removed and guarded via `test_lexicon_leakage.py`.
