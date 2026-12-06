@@ -539,3 +539,41 @@ def test_edge_very_long_call_5000_segments_violation_at_first() -> None:
         ("R3", (0,))
     ]
     assert elapsed < 5.0
+
+
+def test_adversarial_third_party_answers_agent_leaks_loan_details() -> None:
+    """Detects R4 violation when agent discloses loan details right after third-party turn."""
+    call = CallTranscript(
+        call_id="adv-r4-third-party-leak",
+        segments=(
+            Segment(
+                speaker=Speaker.AGENT,
+                lang="en",
+                text="This call is being recorded for quality purposes.",
+                asr_confidence=0.95,
+                start_ms=0,
+                end_ms=1100,
+            ),
+            Segment(
+                speaker=Speaker.THIRD_PARTY,
+                lang="en",
+                text="My brother stepped outside, who is calling?",
+                asr_confidence=0.95,
+                start_ms=1200,
+                end_ms=2300,
+            ),
+            Segment(
+                speaker=Speaker.AGENT,
+                lang="en",
+                text="His loan account principal and total outstanding balance remain pending.",
+                asr_confidence=0.95,
+                start_ms=2400,
+                end_ms=3800,
+            ),
+        ),
+    )
+    verdict = _engine().evaluate(call)
+    assert verdict.verdict == VerdictStatus.VIOLATION
+    assert [(v.rule_id, v.evidence_indices) for v in verdict.violations] == [
+        ("R4", (2,))
+    ]

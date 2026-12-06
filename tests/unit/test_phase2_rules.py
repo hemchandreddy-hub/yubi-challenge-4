@@ -75,6 +75,196 @@ def test_default_rule_engine_evaluates_all_seven_rules() -> None:
         assert tuple(v.rule_id for v in verdict.violations) == exp_rules
 
 
+def test_r1_low_confidence_disclosure_followed_by_confident_payment_is_needs_review() -> None:
+    ruleset = load_ruleset(RULESET_PATH)
+    translator = OfflineKeywordTranslator()
+    r1 = R1DisclosureOrderRule()
+    r1_only_engine = RuleEngine(ruleset=ruleset, rules=(r1,))
+    full_engine = RuleEngine(ruleset=ruleset)
+    call = CallTranscript(
+        call_id="r1-uncertain-disc-then-pay",
+        segments=(
+            Segment(
+                speaker=Speaker.BORROWER,
+                lang="en",
+                text="Hello.",
+                asr_confidence=0.95,
+                start_ms=0,
+                end_ms=500,
+            ),
+            Segment(
+                speaker=Speaker.AGENT,
+                lang="en",
+                text="This call is recorded for quality purposes.",
+                asr_confidence=0.40,
+                start_ms=600,
+                end_ms=1600,
+            ),
+            Segment(
+                speaker=Speaker.AGENT,
+                lang="en",
+                text="Please pay today via UPI.",
+                asr_confidence=0.95,
+                start_ms=1700,
+                end_ms=2700,
+            ),
+        ),
+    )
+    direct = r1.evaluate(call, translator, ruleset)
+    assert direct.violations == ()
+    assert direct.uncertain_indices == (1,)
+
+    for eng in (r1_only_engine, full_engine):
+        verdict = eng.evaluate(call)
+        assert verdict.verdict == VerdictStatus.NEEDS_REVIEW
+        assert verdict.violations == ()
+        assert 1 in verdict.uncertain_indices
+
+
+def test_r1_low_confidence_single_segment_disclosure_and_payment_is_needs_review() -> None:
+    ruleset = load_ruleset(RULESET_PATH)
+    translator = OfflineKeywordTranslator()
+    r1 = R1DisclosureOrderRule()
+    r1_only_engine = RuleEngine(ruleset=ruleset, rules=(r1,))
+    full_engine = RuleEngine(ruleset=ruleset)
+    call = CallTranscript(
+        call_id="r1-single-lowconf-disc-and-pay",
+        segments=(
+            Segment(
+                speaker=Speaker.AGENT,
+                lang="en",
+                text="This call is recorded for quality purposes, please pay today.",
+                asr_confidence=0.40,
+                start_ms=0,
+                end_ms=3000,
+            ),
+        ),
+    )
+    direct = r1.evaluate(call, translator, ruleset)
+    assert direct.violations == ()
+    assert direct.uncertain_indices == (0,)
+
+    for eng in (r1_only_engine, full_engine):
+        verdict = eng.evaluate(call)
+        assert verdict.verdict == VerdictStatus.NEEDS_REVIEW
+        assert verdict.violations == ()
+        assert verdict.uncertain_indices == (0,)
+
+
+def test_r4_unprompted_borrower_after_third_party_still_violates_on_loan_details() -> None:
+    ruleset = load_ruleset(RULESET_PATH)
+    translator = OfflineKeywordTranslator()
+    r4 = R4ThirdPartyLeakRule()
+    r4_only_engine = RuleEngine(ruleset=ruleset, rules=(r4,))
+    full_engine = RuleEngine(ruleset=ruleset)
+    call = CallTranscript(
+        call_id="r4-unprompted-borrower",
+        segments=(
+            Segment(
+                speaker=Speaker.AGENT,
+                lang="en",
+                text="This call is recorded for quality purposes.",
+                asr_confidence=0.95,
+                start_ms=0,
+                end_ms=1000,
+            ),
+            Segment(
+                speaker=Speaker.THIRD_PARTY,
+                lang="en",
+                text="He stepped out, let me pass the phone.",
+                asr_confidence=0.95,
+                start_ms=1100,
+                end_ms=2200,
+            ),
+            Segment(
+                speaker=Speaker.BORROWER,
+                lang="en",
+                text="Hello, who is calling?",
+                asr_confidence=0.95,
+                start_ms=2300,
+                end_ms=3000,
+            ),
+            Segment(
+                speaker=Speaker.AGENT,
+                lang="en",
+                text="Your loan account principal and outstanding balance remain pending.",
+                asr_confidence=0.95,
+                start_ms=3100,
+                end_ms=4500,
+            ),
+        ),
+    )
+    direct = r4.evaluate(call, translator, ruleset)
+    assert [(v.rule_id, v.evidence_indices) for v in direct.violations] == [("R4", (3,))]
+
+    for eng in (r4_only_engine, full_engine):
+        verdict = eng.evaluate(call)
+        assert verdict.verdict == VerdictStatus.VIOLATION
+        assert [(v.rule_id, v.evidence_indices) for v in verdict.violations] == [("R4", (3,))]
+
+
+def test_r4_third_party_with_prompt_and_confident_borrower_reply_is_compliant() -> None:
+    ruleset = load_ruleset(RULESET_PATH)
+    translator = OfflineKeywordTranslator()
+    r4 = R4ThirdPartyLeakRule()
+    r4_only_engine = RuleEngine(ruleset=ruleset, rules=(r4,))
+    full_engine = RuleEngine(ruleset=ruleset)
+    call = CallTranscript(
+        call_id="r4-prompted-compliant",
+        segments=(
+            Segment(
+                speaker=Speaker.AGENT,
+                lang="en",
+                text="This call is recorded for quality purposes.",
+                asr_confidence=0.95,
+                start_ms=0,
+                end_ms=1000,
+            ),
+            Segment(
+                speaker=Speaker.THIRD_PARTY,
+                lang="en",
+                text="He is right here, handing over the phone.",
+                asr_confidence=0.95,
+                start_ms=1100,
+                end_ms=2000,
+            ),
+            Segment(
+                speaker=Speaker.AGENT,
+                lang="en",
+                text="Before I share details, please verify your date of birth.",
+                asr_confidence=0.95,
+                start_ms=2100,
+                end_ms=3200,
+            ),
+            Segment(
+                speaker=Speaker.BORROWER,
+                lang="en",
+                text="Yes, 14 May 1994.",
+                asr_confidence=0.95,
+                start_ms=3300,
+                end_ms=4000,
+            ),
+            Segment(
+                speaker=Speaker.AGENT,
+                lang="en",
+                text="Thank you, your loan account principal and outstanding balance remain active.",
+                asr_confidence=0.95,
+                start_ms=4100,
+                end_ms=5400,
+            ),
+        ),
+    )
+    direct = r4.evaluate(call, translator, ruleset)
+    assert direct.violations == ()
+    assert direct.uncertain_indices == ()
+
+    for eng in (r4_only_engine, full_engine):
+        verdict = eng.evaluate(call)
+        assert verdict.verdict == VerdictStatus.COMPLIANT
+        assert verdict.violations == ()
+        assert verdict.uncertain_indices == ()
+
+
 def test_ascii_boundary_matching_avoids_substring_false_positives() -> None:
     assert not contains_cue("this is a friendly reminder about your call", "emi")
     assert not contains_cue("we can reduce your tension", "due")

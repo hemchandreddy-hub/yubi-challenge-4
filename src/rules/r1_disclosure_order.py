@@ -37,7 +37,7 @@ class R1DisclosureOrderRule(BaseRule):
                     uncertain_disclosure_idx = idx
                 else:
                     has_confident_disclosure = True
-                continue
+                    continue
 
             if matches_concept(seg, "payment_discussion", ruleset, translator):
                 if has_confident_disclosure:
@@ -46,7 +46,8 @@ class R1DisclosureOrderRule(BaseRule):
                     uncertain.append(idx)
                 elif uncertain_disclosure_idx is not None:
                     # An earlier disclosure existed, but its confidence was too low to verify R1.
-                    uncertain.append(uncertain_disclosure_idx)
+                    if uncertain_disclosure_idx not in uncertain:
+                        uncertain.append(uncertain_disclosure_idx)
                 else:
                     violations.append(
                         Violation(
