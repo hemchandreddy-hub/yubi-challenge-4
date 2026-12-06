@@ -3,7 +3,7 @@
 Candidate Name: Pasala Hem Chand Reddy
 Institution & Roll Identifier: Vellore Institute of Technology | 23BBS0189
 GitHub Repository Link: https://github.com/hemchandreddy-hub/yubi-challenge-4
-Target Commit Hash: 
+Target Commit Hash: b341a05c3cfd4763e6f0447507a4be36533854ce
 
 ## 1. Problem Definition
 Autonomous loan-collection voice agents placing ~100,000 daily calls risk regulatory violations across code-switched languages (English, Hindi, Tamil, Hinglish, Tanglish), speaker transitions (`agent`, `borrower`, `third_party`, `unknown`), and noisy ASR transcripts. The system must continuously audit transcripts and emit deterministic verdicts (`COMPLIANT`, `VIOLATION`, or `NEEDS_REVIEW`) with evidence while never dropping or duplicating calls.
