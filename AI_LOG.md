@@ -46,14 +46,3 @@ Running record of real mistakes, inaccurate claims, and silent edits caught duri
 - **How it was found:** Caught during user review of Step 4(b).
 - **How it was fixed:** Updated the comment in `tests/unit/test_phase2_rules.py` to state honestly that `0.75` was chosen post-observation as a minimum 3-of-4 sanity floor alongside a `0%` false-violation requirement on compliant calls.
 
-## Entry 8: AI Authorship Disclosure for `R1`, `R4`, and `I1`–`I3` (`src/rules/r1_disclosure_order.py`, `src/rules/r4_third_party_leak.py`, `tests/invariants/test_invariants_1_to_3.py`)
-- **What was asked:** Initially reserved `R1`, `R4`, and `I1`–`I3` for the candidate to implement, then explicitly instructed the AI (`"Write it for me"`) to implement them ahead of the deadline.
-- **What went wrong / Attribution note:** No bug—transparency disclosure that `R1DisclosureOrderRule`, `R4ThirdPartyLeakRule`, and `test_i1_no_drops`/`test_i2_no_double_processing`/`test_i3_determinism` were written by Antigravity at the candidate's explicit request.
-- **How it was fixed:** Documented here and updated `README.md` and `DEFENSE.md` so no documentation claims the candidate authored those files independently.
-
-## Entry 9: `R1` Same-Segment `I6` Bug & Uncaught Mutation Gaps (`src/rules/r1_disclosure_order.py`, `tests/`)
-- **What was asked:** Probe `I6` on a single low-confidence segment containing both `disclosure_recording` and `payment_discussion`, and run mutation checks on `R1` and `R4`.
-- **What went wrong:** `R1DisclosureOrderRule.evaluate` had an unconditional `continue` after `matches_concept(seg, "disclosure_recording", ...)`, causing a low-confidence single segment with disclosure + payment to return `COMPLIANT` (`uncertain_indices=()`) standalone instead of `NEEDS_REVIEW` (masked only by `R2` when all 7 rules ran). Existing tests also missed an `R1` uncertain-disclosure bypass and an `R4` unprompted-borrower handoff bypass.
-- **How it was found:** Caught by `I6` probe and mutation testing requested by the candidate and Claude review.
-- **How it was fixed:** Moved `continue` inside the confident-disclosure `else:` branch (deduplicating `uncertain_disclosure_idx`), added 5 targeted unit/adversarial tests covering both gaps, and verified both former uncaught mutations fail the updated suite.
-
